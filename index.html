@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Visualizador de Curvas Polares — UASLP</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.2/math.min.js"></script>
+<style>
+:root {
+  --granate: #722F37;
+  --granate-oscuro: #4A1F25;
+  --dorado: #C9A227;
+  --dorado-claro: #E5C353;
+  --dorado-oscuro: #A88820;
+  --crema: #F8F3E5;
+  --gris-texto: #2C2A28;
+  --gris-claro: #CCCCCC;
+  --verde: #2E7D5B;
+  --rojo: #A52A2A;
+  --azul: #2C4A7C;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  background: var(--crema);
+  color: var(--granate-oscuro);
+  overflow-x: hidden;
+}
+header {
+  background: var(--granate);
+  color: white;
+  padding: 12px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+header .subtitle { font-size: 12px; color: var(--dorado-claro); font-style: italic; }
+.app {
+  display: grid;
+  grid-template-columns: 1fr 420px;
+  gap: 12px;
+  padding: 12px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+#canvas-section {
+  background: var(--crema);
+  border: 1px solid var(--dorado);
+  border-radius: 6px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+  position: relative;
+}
+#polar {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+#control-panel {
+  background: var(--crema);
+  border-radius: 6px;
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+details {
+  border: 1px solid var(--dorado);
+  border-radius: 6px;
+  margin-bottom: 8px;
+  background: white;
+  overflow: hidden;
+}
+summary {
+  background: var(--dorado);
+  color: var(--granate-oscuro);
+  padding: 8px 12px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  font-size: 14px;
+}
+summary:hover { background: var(--dorado-claro); }
+details[open] summary { border-bottom: 1px solid var(--dorado-claro); }
+.section-body { padding: 10px 12px; }
+label.field-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gris-texto);
+  margin-bottom: 4px;
+}
+input[type=text] {
+  width: 100%;
+  font-family: 'Courier New', monospace;
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--gris-claro);
+  border-radius: 4px;
+  background: white;
+  color: var(--granate-oscuro);
+}
+input[type=text]:focus { outline: 2px solid var(--dorado); border-color: var(--dorado); }
+button.btn {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border: none;
+  border-radius: 4px;
+  padding: 10px 14px;
+  cursor: pointer;
+  min-height: 40px;
+  transition: filter 0.15s;
+}
+button.btn:hover { filter: brightness(1.08); }
+button.btn:active { filter: brightness(0.95); }
+.btn-primary { background: var(--granate); color: white; }
+.btn-apply { background: var(--verde); color: white; }
+.btn-play { background: var(--verde); color: white; min-width: 90px; }
+.btn-pause { background: var(--granate); color: white; min-width: 90px; }
+.btn-reset { background: var(--gris-texto); color: white; min-width: 90px; }
+.btn-small { padding: 6px 10px; font-size: 12px; min-height: 32px; }
+.row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.row > * { flex-shrink: 0; }
+.row > .grow { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.error-msg {
+  color: var(--rojo);
+  font-size: 12px;
+  margin-top: 4px;
+  min-height: 16px;
+}
+input[type=range] {
+  width: 100%;
+  accent-color: var(--granate);
+  margin: 4px 0;
+}
+.slider-label {
+  font-size: 13px;
+  color: var(--gris-texto);
+  margin-top: 6px;
+  font-weight: 500;
+}
+.slider-label .val {
+  color: var(--granate);
+  font-weight: 600;
+}
+.display-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 6px 4px;
+  border-bottom: 1px dotted var(--dorado-claro);
+}
+.display-label {
+  font-size: 13px;
+  color: var(--gris-texto);
+}
+.display-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--granate-oscuro);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.display-value .nice {
+  font-size: 13px;
+  color: var(--dorado-oscuro);
+  font-weight: 500;
+  margin-left: 6px;
+}
+pre.integral-box {
+  background: var(--crema);
+  border: 1px dashed var(--dorado);
+  border-radius: 4px;
+  padding: 10px;
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--granate-oscuro);
+  margin: 0;
+  overflow-x: auto;
+  white-space: pre;
+}
+table.values-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+table.values-table th {
+  background: var(--dorado);
+  color: var(--granate-oscuro);
+  padding: 4px 3px;
+  text-align: center;
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  font-size: 11px;
+}
+table.values-table td {
+  padding: 3px 3px;
+  text-align: center;
+  border-bottom: 1px solid #eee;
+}
+table.values-table tr.negative td {
+  background: rgba(229, 195, 83, 0.3);
+}
+table.values-table tr.negative td.sign { color: var(--rojo); font-weight: 700; }
+table.values-table tr.current td {
+  background: var(--granate);
+  color: var(--crema);
+  font-weight: 600;
+}
+.table-wrap { max-height: 280px; overflow-y: auto; border: 1px solid var(--dorado-claro); border-radius: 4px; background: white; }
+select {
+  width: 100%;
+  font-family: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--gris-claro);
+  border-radius: 4px;
+  background: white;
+  color: var(--granate-oscuro);
+  min-height: 40px;
+}
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--granate-oscuro);
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+.checkbox-row input { width: 20px; height: 20px; accent-color: var(--granate); }
+.hint { font-size: 11px; color: var(--gris-texto); font-style: italic; margin: 6px 0 0; }
+#toast {
+  position: fixed;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--granate);
+  color: white;
+  padding: 12px 18px;
+  border-radius: 6px;
+  font-size: 14px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+  z-index: 200;
+  max-width: 90vw;
+  text-align: center;
+}
+#toast.show { opacity: 1; }
+.dual-only { display: none; }
+body.dual-mode .dual-only { display: block; }
+
+/* === Responsive: tablet vertical y celular === */
+@media (max-width: 900px) {
+  .app {
+    grid-template-columns: 1fr;
+    padding: 8px;
+  }
+  #canvas-section {
+    aspect-ratio: 1 / 1;
+    min-height: 0;
+    width: 100%;
+  }
+  #control-panel {
+    max-height: none;
+    overflow-y: visible;
+  }
+  header h1 { font-size: 16px; }
+  header .subtitle { display: none; }
+}
+@media (max-width: 600px) {
+  body { font-size: 14px; }
+  .display-value { font-size: 16px; }
+  summary { font-size: 15px; padding: 10px 12px; }
+  button.btn { min-height: 44px; padding: 12px 14px; }
+  input[type=text] { font-size: 16px; padding: 10px; min-height: 44px; }
+  select { font-size: 16px; min-height: 44px; }
+  pre.integral-box { font-size: 11px; }
+  table.values-table { font-size: 10px; }
+  table.values-table th { font-size: 10px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Visualizador de Curvas Polares</h1>
+  <span class="subtitle">Cálculo de Varias Variables · UASLP</span>
+</header>
+
+<main class="app">
+  <section id="canvas-section">
+    <canvas id="polar"></canvas>
+  </section>
+
+  <aside id="control-panel">
+    <details open>
+      <summary>Función polar r(θ)</summary>
+      <div class="section-body">
+        <label class="field-label" for="formula">r(θ) =</label>
+        <input type="text" id="formula" value="cos(2*theta)" autocomplete="off" autocapitalize="none" spellcheck="false" />
+        <div class="row">
+          <button class="btn btn-apply grow" id="btn-apply">Aplicar fórmula</button>
+        </div>
+        <div class="error-msg" id="formula-error"></div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Modo: área entre dos curvas</summary>
+      <div class="section-body">
+        <label class="checkbox-row">
+          <input type="checkbox" id="dual-toggle" />
+          Activar segunda curva
+        </label>
+        <p class="hint">↑ r(θ) de arriba se usa como r₂ (exterior). r₁ es la curva interior.</p>
+        <div class="dual-only">
+          <label class="field-label" for="formula2" style="margin-top:8px">r₁(θ) =</label>
+          <input type="text" id="formula2" value="1" autocomplete="off" autocapitalize="none" spellcheck="false" />
+          <div class="row">
+            <button class="btn btn-apply grow" id="btn-apply2">Aplicar r₁</button>
+          </div>
+          <div class="error-msg" id="formula2-error"></div>
+          <label class="field-label" for="preset-pair" style="margin-top:8px">Pares predefinidos</label>
+          <select id="preset-pair">
+            <option value="">— Selecciona —</option>
+          </select>
+        </div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Rango angular</summary>
+      <div class="section-body">
+        <div class="slider-label">θ inicial: <span class="val" id="theta-min-label">0</span></div>
+        <input type="range" id="theta-min" min="-6.283185307" max="6.283185307" step="0.130899694" value="0" />
+        <div class="slider-label">θ final: <span class="val" id="theta-max-label">2π</span></div>
+        <input type="range" id="theta-max" min="-6.283185307" max="12.56637061" step="0.130899694" value="6.283185307" />
+      </div>
+    </details>
+
+    <details open>
+      <summary>Posición actual del barrido</summary>
+      <div class="section-body">
+        <div class="slider-label">θ actual: <span class="val" id="theta-cur-label">0</span></div>
+        <input type="range" id="theta-cur" min="0" max="6.283185307" step="0.008726646" value="0" />
+      </div>
+    </details>
+
+    <details open>
+      <summary>Reproducción animada</summary>
+      <div class="section-body">
+        <div class="row">
+          <button class="btn btn-play" id="btn-play">▶ Play</button>
+          <button class="btn btn-reset" id="btn-reset">⏮ Reset</button>
+        </div>
+        <div class="slider-label" style="margin-top:8px">Velocidad: <span class="val" id="speed-label">1.0 rad/s</span></div>
+        <input type="range" id="speed" min="0.1" max="5.0" step="0.1" value="1.0" />
+      </div>
+    </details>
+
+    <details open>
+      <summary>Valores actuales</summary>
+      <div class="section-body" id="values-body">
+        <div class="display-box"><span class="display-label">θ actual:</span><span class="display-value" id="disp-theta">—</span></div>
+        <div class="display-box" id="disp-r-row"><span class="display-label">r(θ):</span><span class="display-value" id="disp-r">—</span></div>
+        <div class="display-box" id="disp-r2-row" style="display:none"><span class="display-label">r₂ &nbsp; r₁:</span><span class="display-value" id="disp-r2">—</span></div>
+        <div class="display-box" id="disp-xy-row"><span class="display-label">Punto (x,y):</span><span class="display-value" id="disp-xy">—</span></div>
+        <div class="display-box" id="disp-pts-row" style="display:none"><span class="display-label">P₂ &nbsp; P₁:</span><span class="display-value" id="disp-pts">—</span></div>
+        <div class="display-box"><span class="display-label">Área barrida:</span><span class="display-value" id="disp-area">—</span></div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Integral doble planteada</summary>
+      <div class="section-body">
+        <pre class="integral-box" id="integral-display">
+  Carga una fórmula para comenzar
+        </pre>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Tabla de valores</summary>
+      <div class="section-body">
+        <div class="table-wrap">
+          <table class="values-table" id="values-table">
+            <thead>
+              <tr>
+                <th>θ (rad)</th><th>θ (°)</th><th>r(θ)</th><th>sgn</th><th>x</th><th>y</th><th>Área</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn btn-small btn-reset grow" id="btn-clear-table">Limpiar tabla</button>
+        </div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Curvas predefinidas</summary>
+      <div class="section-body">
+        <select id="preset-single">
+          <option value="">— Selecciona —</option>
+        </select>
+      </div>
+    </details>
+  </aside>
+</main>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+// ============================================================
+// CONFIGURACIÓN Y CONSTANTES
+// ============================================================
+const COLORS = {
+  granate: '#722F37',
+  granateOscuro: '#4A1F25',
+  dorado: '#C9A227',
+  doradoOscuro: '#A88820',
+  doradoClaro: '#E5C353',
+  crema: '#F8F3E5',
+  grisTexto: '#2C2A28',
+  grisClaro: '#CCCCCC',
+  rojo: '#A52A2A',
+  azul: '#2C4A7C',
+};
+
+const PRESETS_SINGLE = [
+  { name: 'Círculo unitario',      formula: '1',                       tmin: 0,           tmax: 2*Math.PI },
+  { name: 'Rosa 4 pétalos',        formula: 'cos(2*theta)',            tmin: 0,           tmax: 2*Math.PI },
+  { name: 'Rosa 3 pétalos',        formula: 'cos(3*theta)',            tmin: 0,           tmax: Math.PI },
+  { name: 'Cardioide',             formula: '1 + cos(theta)',          tmin: 0,           tmax: 2*Math.PI },
+  { name: 'Lemniscata (mitad)',    formula: 'sqrt(abs(cos(2*theta)))', tmin: -Math.PI/4,  tmax: Math.PI/4 },
+  { name: 'Espiral de Arquímedes', formula: 'theta',                   tmin: 0,           tmax: 4*Math.PI },
+  { name: 'Caracol con lazo',      formula: '0.5 + cos(theta)',        tmin: 0,           tmax: 2*Math.PI },
+  { name: 'Círculo desplazado',    formula: 'cos(theta)',              tmin: 0,           tmax: Math.PI },
+  { name: 'Un pétalo (rosa 4)',    formula: 'cos(2*theta)',            tmin: -Math.PI/4,  tmax: Math.PI/4 },
+];
+
+const PRESETS_PAIR = [
+  { name: 'Anillo: r=2 y r=1',          r2: '2',                  r1: '1',              tmin: 0,           tmax: 2*Math.PI },
+  { name: 'Cardioide menos círculo',    r2: '1 + cos(theta)',     r1: '1',              tmin: -Math.PI/2,  tmax: Math.PI/2 },
+  { name: 'Disco r=2 menos cardioide',  r2: '2',                  r1: '1 + cos(theta)', tmin: 0,           tmax: 2*Math.PI },
+  { name: 'Círculo y caracol',          r2: '1 + 2*cos(theta)',   r1: '1',              tmin: -Math.PI/3,  tmax: Math.PI/3 },
+  { name: 'Rosa y círculo pequeño',     r2: '2*cos(2*theta)',     r1: '0.5',            tmin: -Math.PI/4,  tmax: Math.PI/4 },
+];
+
+// ============================================================
+// ESTADO GLOBAL
+// ============================================================
+const state = {
+  formula: 'cos(2*theta)',
+  formula2: '1',
+  rFunc: null,
+  rFunc2: null,
+  expr: null,
+  expr2: null,
+  dualMode: false,
+  tmin: 0,
+  tmax: 2*Math.PI,
+  tcur: 0,
+  speed: 1.0,
+  playing: false,
+  rafId: null,
+  lastFrameTime: 0,
+  tableRows: [],
+  lastRecordedTheta: null,
+  tableStep: Math.PI / 12,
+};
+
+// ============================================================
+// PARSEO DE FÓRMULAS (Math.js)
+// ============================================================
+function parsePolar(formulaStr, label = 'r(θ)') {
+  if (!formulaStr || !formulaStr.trim()) {
+    throw new Error('Fórmula vacía.');
+  }
+  // Normalizar θ -> theta
+  let cleaned = formulaStr.replace(/θ/g, 'theta');
+  let node;
+  try {
+    node = math.parse(cleaned);
+  } catch (e) {
+    throw new Error('Sintaxis inválida: ' + e.message);
+  }
+  // Validar que solo aparece 'theta' como variable libre
+  const symbols = new Set();
+  node.traverse(function(n) {
+    if (n.isSymbolNode) {
+      const name = n.name;
+      // Ignorar funciones y constantes conocidas
+      if (!['theta','pi','e','PI','E'].includes(name) && typeof math[name] !== 'function') {
+        symbols.add(name);
+      }
+    }
+  });
+  if (symbols.size > 0) {
+    throw new Error('Variables no permitidas: ' + [...symbols].join(', ') + '. Solo se permite "theta".');
+  }
+  let compiled;
+  try {
+    compiled = node.compile();
+  } catch (e) {
+    throw new Error('No se pudo compilar: ' + e.message);
+  }
+  // Test rápido de evaluación
+  try {
+    const v = compiled.evaluate({ theta: 0.5, pi: Math.PI, e: Math.E });
+    if (typeof v !== 'number' && typeof v !== 'object') {
+      throw new Error('La fórmula no produce un número real.');
+    }
+  } catch (e) {
+    throw new Error('Error al evaluar: ' + e.message);
+  }
+  return {
+    expr: cleaned,
+    func: function(theta) {
+      try {
+        const v = compiled.evaluate({ theta: theta, pi: Math.PI, e: Math.E });
+        if (typeof v === 'number' && isFinite(v)) return v;
+        // math.js puede devolver Complex
+        if (v && typeof v.re === 'number') {
+          if (Math.abs(v.im) < 1e-9 && isFinite(v.re)) return v.re;
+          return NaN;
+        }
+        return NaN;
+      } catch (e) {
+        return NaN;
+      }
+    }
+  };
+}
+
+// ============================================================
+// MATEMÁTICAS — ÁREA BARRIDA
+// ============================================================
+function areaBarrida(rFunc, tmin, tcur, n = 400) {
+  if (Math.abs(tcur - tmin) < 1e-12) return 0;
+  const span = Math.abs(tcur - tmin);
+  n = Math.max(n, Math.floor(200 * span / Math.PI));
+  n = Math.min(n, 4000);
+  const dt = (tcur - tmin) / (n - 1);
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const theta = tmin + i * dt;
+    const r = rFunc(theta);
+    const r2 = isFinite(r) ? r * r : 0;
+    const w = (i === 0 || i === n - 1) ? 0.5 : 1.0;
+    sum += w * r2;
+  }
+  return 0.5 * sum * dt;
+}
+
+function areaEntreCurvas(rOut, rIn, tmin, tcur, n = 400) {
+  if (Math.abs(tcur - tmin) < 1e-12) return 0;
+  const span = Math.abs(tcur - tmin);
+  n = Math.max(n, Math.floor(200 * span / Math.PI));
+  n = Math.min(n, 4000);
+  const dt = (tcur - tmin) / (n - 1);
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const theta = tmin + i * dt;
+    const ro = rOut(theta);
+    const ri = rIn(theta);
+    const ro2 = isFinite(ro) ? ro*ro : 0;
+    const ri2 = isFinite(ri) ? ri*ri : 0;
+    const diff = Math.abs(ro2 - ri2);
+    const w = (i === 0 || i === n - 1) ? 0.5 : 1.0;
+    sum += w * diff;
+  }
+  return 0.5 * sum * dt;
+}
+
+// ============================================================
+// RECONOCIMIENTO SIMBÓLICO DE VALORES BONITOS
+// ============================================================
+function reconocerArea(valor, tol = 1.5e-3) {
+  if (!isFinite(valor)) return null;
+  if (Math.abs(valor) < tol) return '0';
+
+  // Pi puro
+  const candidatos = [
+    { v: Math.PI, l: 'π' },
+    { v: 2*Math.PI, l: '2π' },
+    { v: 3*Math.PI, l: '3π' },
+    { v: 4*Math.PI, l: '4π' },
+    { v: Math.PI**2, l: 'π²' },
+    { v: Math.PI**3, l: 'π³' },
+    { v: 4*Math.PI**3/3, l: '4π³/3' },
+    { v: 8*Math.PI**3/3, l: '8π³/3' },
+  ];
+  for (const c of candidatos) {
+    if (Math.abs(valor - c.v) < tol) return c.l;
+    if (Math.abs(valor + c.v) < tol) return '-' + c.l;
+  }
+
+  // k·π/n
+  for (let n = 12; n >= 2; n--) {
+    for (let k = 1; k <= 24; k++) {
+      const cand = k * Math.PI / n;
+      if (Math.abs(valor - cand) < tol) {
+        const g = gcd(k, n);
+        const kk = k/g, nn = n/g;
+        if (nn === 1) return kk === 1 ? 'π' : kk + 'π';
+        if (kk === 1) return 'π/' + nn;
+        return kk + 'π/' + nn;
+      }
+      if (Math.abs(valor + cand) < tol) {
+        const g = gcd(k, n);
+        const kk = k/g, nn = n/g;
+        if (nn === 1) return kk === 1 ? '-π' : '-' + kk + 'π';
+        if (kk === 1) return '-π/' + nn;
+        return '-' + kk + 'π/' + nn;
+      }
+    }
+  }
+
+  // Sumas comunes: entero + k·π/n
+  for (let entero = -3; entero <= 4; entero++) {
+    for (let n = 2; n <= 8; n++) {
+      for (let k = 1; k <= 12; k++) {
+        const cand = entero + k * Math.PI / n;
+        if (Math.abs(valor - cand) < tol) {
+          const g = gcd(k, n);
+          const kk = k/g, nn = n/g;
+          let pifrac = (kk === 1 ? 'π' : kk + 'π') + (nn === 1 ? '' : '/' + nn);
+          if (entero === 0) return pifrac;
+          return (entero > 0 ? entero + ' + ' : entero + ' + ') + pifrac;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function reconocerR(valor, tol = 1e-3) {
+  if (!isFinite(valor)) return null;
+  // Valores conocidos: √2/2, √3/2, 1/2, 1/√2, 1/√3, etc.
+  const candidatos = [
+    { v: Math.SQRT2/2, l: '√2/2' },
+    { v: Math.sqrt(3)/2, l: '√3/2' },
+    { v: 1/2, l: '1/2' },
+    { v: 1/3, l: '1/3' },
+    { v: Math.SQRT2, l: '√2' },
+    { v: Math.sqrt(3), l: '√3' },
+    { v: 1, l: '1' },
+    { v: 2, l: '2' },
+    { v: 0, l: '0' },
+  ];
+  for (const c of candidatos) {
+    if (Math.abs(valor - c.v) < tol) return c.l;
+    if (Math.abs(valor + c.v) < tol) return '-' + c.l;
+  }
+  return null;
+}
+
+function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a; }
+
+// ============================================================
+// FORMATEO DE ÁNGULOS
+// ============================================================
+function formatAngle(theta) {
+  if (Math.abs(theta) < 1e-12) return '0';
+  for (const n of [1, 2, 3, 4, 6, 8, 12]) {
+    const k = theta * n / Math.PI;
+    if (Math.abs(k - Math.round(k)) < 1e-6) {
+      const ki = Math.round(k);
+      if (ki === 0) return '0';
+      const g = gcd(Math.abs(ki), n);
+      const kk = ki / (ki < 0 ? -g : g) * (ki < 0 ? -1 : 1);
+      const nn = n / g;
+      const sign = ki < 0 ? '-' : '';
+      const absK = Math.abs(kk);
+      if (nn === 1) {
+        if (absK === 1) return sign + 'π';
+        return sign + absK + 'π';
+      }
+      if (absK === 1) return sign + 'π/' + nn;
+      return sign + absK + 'π/' + nn;
+    }
+  }
+  return theta.toFixed(3);
+}
+
+// ============================================================
+// CANVAS — RENDERING
+// ============================================================
+const canvas = document.getElementById('polar');
+const ctx = canvas.getContext('2d');
+let canvasSize = { w: 0, h: 0 };  // tamaño CSS
+let worldScale = 1.5;  // unidades polares máximas a mostrar
+
+function setupCanvasSize() {
+  const section = document.getElementById('canvas-section');
+  const rect = section.getBoundingClientRect();
+  // padding interno de 8px de canvas-section
+  const pad = 16;
+  const maxSide = Math.max(200, Math.min(rect.width - pad, (window.innerHeight - 130 < 300 ? 300 : window.innerHeight - 130)));
+  // En móvil (aspect-ratio:1 forzado), usar todo el ancho disponible
+  let side;
+  if (window.innerWidth <= 900) {
+    side = rect.width - pad;
+  } else {
+    side = Math.min(rect.width - pad, rect.height - pad);
+  }
+  side = Math.max(side, 280);
+
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.width = side + 'px';
+  canvas.style.height = side + 'px';
+  canvas.width = Math.round(side * dpr);
+  canvas.height = Math.round(side * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  canvasSize.w = side;
+  canvasSize.h = side;
+}
+
+function autoScale() {
+  let rmax = 1.0;
+  const sample = function(rf) {
+    if (!rf) return;
+    const n = 400;
+    for (let i = 0; i < n; i++) {
+      const t = state.tmin + (state.tmax - state.tmin) * i / (n - 1);
+      const v = rf(t);
+      if (isFinite(v)) {
+        const av = Math.abs(v);
+        if (av > rmax) rmax = av;
+      }
+    }
+  };
+  sample(state.rFunc);
+  if (state.dualMode) sample(state.rFunc2);
+  worldScale = rmax * 1.15;
+  if (worldScale < 0.6) worldScale = 0.6;
+}
+
+function world2screen(x, y) {
+  const cx = canvasSize.w / 2;
+  const cy = canvasSize.h / 2;
+  const scale = (canvasSize.w / 2) / worldScale;
+  return [cx + x * scale, cy - y * scale];
+}
+
+function screen2world(sx, sy) {
+  const cx = canvasSize.w / 2;
+  const cy = canvasSize.h / 2;
+  const scale = (canvasSize.w / 2) / worldScale;
+  return [(sx - cx) / scale, (cy - sy) / scale];
+}
+
+function polar2world(r, theta) {
+  return [r * Math.cos(theta), r * Math.sin(theta)];
+}
+
+function drawBackground() {
+  ctx.fillStyle = COLORS.crema;
+  ctx.fillRect(0, 0, canvasSize.w, canvasSize.h);
+}
+
+function drawGrid() {
+  const cx = canvasSize.w / 2;
+  const cy = canvasSize.h / 2;
+  const maxR = worldScale;
+
+  // Círculos concéntricos
+  let step = 0.5;
+  if (maxR > 5) step = 1.0;
+  if (maxR > 10) step = 2.0;
+  ctx.strokeStyle = COLORS.grisClaro;
+  ctx.globalAlpha = 0.4;
+  ctx.lineWidth = 1;
+  for (let r = step; r <= maxR + 1e-9; r += step) {
+    const [sx, sy] = world2screen(r, 0);
+    const radius = Math.abs(sx - cx);
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+    ctx.stroke();
+  }
+
+  // Rayos angulares cada 15°
+  ctx.globalAlpha = 0.25;
+  for (let deg = 0; deg < 360; deg += 15) {
+    const rad = deg * Math.PI / 180;
+    const [ex, ey] = world2screen(maxR * Math.cos(rad), maxR * Math.sin(rad));
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Ejes cartesianos
+  ctx.strokeStyle = '#666';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, cy); ctx.lineTo(canvasSize.w, cy);
+  ctx.moveTo(cx, 0); ctx.lineTo(cx, canvasSize.h);
+  ctx.stroke();
+
+  // Etiquetas cardinales
+  ctx.fillStyle = COLORS.granateOscuro;
+  ctx.font = '11px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const labelR = maxR * 1.06;
+  const cardinals = [
+    [0, '0'], [Math.PI/4, 'π/4'], [Math.PI/2, 'π/2'], [3*Math.PI/4, '3π/4'],
+    [Math.PI, 'π'], [5*Math.PI/4, '5π/4'], [3*Math.PI/2, '3π/2'], [7*Math.PI/4, '7π/4']
+  ];
+  // Pero esas posiciones quedan fuera; usamos labelR ligeramente menor para que se vean
+  for (const [ang, txt] of cardinals) {
+    const [sx, sy] = world2screen(maxR * 0.97 * Math.cos(ang), maxR * 0.97 * Math.sin(ang));
+    ctx.fillText(txt, sx, sy);
+  }
+  // Etiquetas x, y
+  ctx.fillStyle = COLORS.grisTexto;
+  ctx.font = 'italic 12px "Segoe UI", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('x', canvasSize.w - 4, cy + 12);
+  ctx.textAlign = 'left';
+  ctx.fillText('y', cx + 6, 12);
+
+  // Origen
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 3, 0, 2 * Math.PI);
+  ctx.fill();
+}
+
+function tracePath(rFunc, tStart, tEnd, nSegments) {
+  // Devuelve array de [sx, sy, valid] para dibujar como path
+  const pts = [];
+  const dt = (tEnd - tStart) / (nSegments - 1);
+  for (let i = 0; i < nSegments; i++) {
+    const theta = tStart + i * dt;
+    const r = rFunc(theta);
+    if (isFinite(r)) {
+      const [x, y] = polar2world(r, theta);
+      const [sx, sy] = world2screen(x, y);
+      pts.push([sx, sy, true]);
+    } else {
+      pts.push([0, 0, false]);
+    }
+  }
+  return pts;
+}
+
+function drawPathArray(pts, color, lineWidth, dash) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  if (dash) ctx.setLineDash(dash); else ctx.setLineDash([]);
+  let inPath = false;
+  ctx.beginPath();
+  for (const [sx, sy, valid] of pts) {
+    if (valid) {
+      if (!inPath) { ctx.moveTo(sx, sy); inPath = true; }
+      else { ctx.lineTo(sx, sy); }
+    } else {
+      inPath = false;
+    }
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawCurves() {
+  if (!state.rFunc) return;
+  const fullSeg = 600;
+  // Curva completa de referencia (gris)
+  const ptsFull = tracePath(state.rFunc, state.tmin, state.tmax, fullSeg);
+  ctx.globalAlpha = 0.5;
+  drawPathArray(ptsFull, COLORS.grisClaro, 1.5);
+  ctx.globalAlpha = 1;
+
+  if (state.dualMode && state.rFunc2) {
+    const ptsFull2 = tracePath(state.rFunc2, state.tmin, state.tmax, fullSeg);
+    ctx.globalAlpha = 0.5;
+    drawPathArray(ptsFull2, COLORS.grisClaro, 1.5);
+    ctx.globalAlpha = 1;
+  }
+
+  // Sector / anillo de área barrida
+  const tStart = state.tmin;
+  const tEnd = state.tcur;
+  if (Math.abs(tEnd - tStart) > 1e-9) {
+    const nActive = Math.max(60, Math.floor(400 * Math.abs(tEnd - tStart) / Math.max(1e-9, Math.abs(state.tmax - state.tmin))));
+    if (!state.dualMode) {
+      // Sector desde el origen
+      const ptsActive = tracePath(state.rFunc, tStart, tEnd, nActive);
+      // Construir polígono con origen
+      const [ox, oy] = world2screen(0, 0);
+      ctx.fillStyle = COLORS.dorado;
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      let started = false;
+      for (const [sx, sy, valid] of ptsActive) {
+        if (valid) {
+          if (!started) { ctx.lineTo(sx, sy); started = true; }
+          else { ctx.lineTo(sx, sy); }
+        } else {
+          if (started) { ctx.lineTo(ox, oy); started = false; }
+        }
+      }
+      ctx.lineTo(ox, oy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Trazo activo granate encima
+      drawPathArray(ptsActive, COLORS.granate, getActiveLineWidth());
+    } else {
+      // Anillo entre r2 (exterior, granate) y r1 (interior, azul)
+      const ptsOut = tracePath(state.rFunc, tStart, tEnd, nActive);
+      const ptsIn = tracePath(state.rFunc2, tStart, tEnd, nActive);
+      ctx.fillStyle = COLORS.dorado;
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      let started = false;
+      // Ida por la exterior
+      for (let i = 0; i < ptsOut.length; i++) {
+        const [sx, sy, valid] = ptsOut[i];
+        if (valid) {
+          if (!started) { ctx.moveTo(sx, sy); started = true; }
+          else ctx.lineTo(sx, sy);
+        }
+      }
+      // Vuelta por la interior (al revés)
+      for (let i = ptsIn.length - 1; i >= 0; i--) {
+        const [sx, sy, valid] = ptsIn[i];
+        if (valid) ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Trazos
+      drawPathArray(ptsOut, COLORS.granate, getActiveLineWidth());
+      drawPathArray(ptsIn, COLORS.azul, getActiveLineWidth());
+    }
+  }
+}
+
+function getActiveLineWidth() {
+  return window.innerWidth <= 600 ? 4 : 3;
+}
+
+function drawRayAndPoint() {
+  if (!state.rFunc) return;
+  const theta = state.tcur;
+  const r = state.rFunc(theta);
+
+  if (!state.dualMode) {
+    if (!isFinite(r)) return;
+    const [wx, wy] = polar2world(r, theta);
+    const [sx, sy] = world2screen(wx, wy);
+    const [ox, oy] = world2screen(0, 0);
+    if (r >= 0) {
+      drawRayWithArrow(ox, oy, sx, sy, COLORS.doradoOscuro, 2, null);
+    } else {
+      drawRayWithArrow(ox, oy, sx, sy, COLORS.rojo, 2, [8, 4]);
+    }
+    // Punto
+    ctx.fillStyle = COLORS.granate;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 7, 0, 2 * Math.PI);
+    ctx.fill();
+    // Etiqueta flotante
+    const label = `(r=${r.toFixed(2)}, θ=${formatAngle(theta)})`;
+    drawLabel(sx, sy, label);
+  } else {
+    if (!state.rFunc2) return;
+    const r1 = state.rFunc2(theta);
+    if (!isFinite(r) || !isFinite(r1)) return;
+    const [wx2, wy2] = polar2world(r, theta);
+    const [wx1, wy1] = polar2world(r1, theta);
+    const [sx2, sy2] = world2screen(wx2, wy2);
+    const [sx1, sy1] = world2screen(wx1, wy1);
+    const [ox, oy] = world2screen(0, 0);
+    // Línea punteada del origen al punto interior
+    ctx.strokeStyle = '#888';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(sx1, sy1); ctx.stroke();
+    ctx.setLineDash([]);
+    // Segmento dorado entre puntos
+    drawRayWithArrow(sx1, sy1, sx2, sy2, COLORS.doradoOscuro, 2.5, null);
+    // Puntos
+    ctx.fillStyle = COLORS.granate;
+    ctx.beginPath(); ctx.arc(sx2, sy2, 7, 0, 2 * Math.PI); ctx.fill();
+    ctx.fillStyle = COLORS.azul;
+    ctx.beginPath(); ctx.arc(sx1, sy1, 6, 0, 2 * Math.PI); ctx.fill();
+    const label = `r₂=${r.toFixed(2)}  r₁=${r1.toFixed(2)}`;
+    drawLabel(sx2, sy2, label);
+  }
+}
+
+function drawRayWithArrow(x1, y1, x2, y2, color, width, dash) {
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = width;
+  if (dash) ctx.setLineDash(dash); else ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // Flecha
+  const dx = x2 - x1, dy = y2 - y1;
+  const L = Math.hypot(dx, dy);
+  if (L > 6) {
+    const ux = dx / L, uy = dy / L;
+    const ahead = 10;
+    const awing = 5;
+    const bx = x2 - ux * ahead;
+    const by = y2 - uy * ahead;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(bx + uy * awing, by - ux * awing);
+    ctx.lineTo(bx - uy * awing, by + ux * awing);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawLabel(sx, sy, text) {
+  ctx.font = '11px "Segoe UI", sans-serif';
+  const metrics = ctx.measureText(text);
+  const padX = 6, padY = 4;
+  const w = metrics.width + padX * 2;
+  const h = 14 + padY;
+  let bx = sx + 12;
+  let by = sy - h - 6;
+  if (bx + w > canvasSize.w) bx = sx - w - 12;
+  if (by < 4) by = sy + 12;
+  ctx.fillStyle = COLORS.crema;
+  ctx.strokeStyle = COLORS.dorado;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 0.92;
+  roundRect(bx, by, w, h, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = COLORS.granateOscuro;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, bx + padX, by + h / 2);
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawAngleArc() {
+  const cx = canvasSize.w / 2;
+  const cy = canvasSize.h / 2;
+  const scale = (canvasSize.w / 2) / worldScale;
+  const arcR = 0.3 * scale;
+  ctx.strokeStyle = COLORS.grisTexto;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  // Recordar: en canvas Y está invertido, así que el ángulo de matplotlib va en sentido contrario
+  const start = 0;
+  const end = -state.tcur; // negativo porque Y va hacia abajo en canvas
+  ctx.arc(cx, cy, arcR, Math.min(start, end), Math.max(start, end));
+  ctx.stroke();
+}
+
+function redraw() {
+  if (!canvasSize.w) return;
+  autoScale();
+  drawBackground();
+  drawGrid();
+  drawCurves();
+  drawAngleArc();
+  drawRayAndPoint();
+}
+
+// ============================================================
+// ACTUALIZACIÓN DE UI (displays, tabla, integral)
+// ============================================================
+function updateDisplays() {
+  const theta = state.tcur;
+  document.getElementById('disp-theta').innerHTML = `${formatAngle(theta)} <span class="nice">(${(theta * 180 / Math.PI).toFixed(2)}°)</span>`;
+
+  if (!state.rFunc) {
+    document.getElementById('disp-r').textContent = '—';
+    document.getElementById('disp-xy').textContent = '—';
+    document.getElementById('disp-area').textContent = '—';
+    return;
+  }
+
+  const r = state.rFunc(theta);
+  const dualMode = state.dualMode && state.rFunc2;
+
+  if (!dualMode) {
+    document.getElementById('disp-r-row').style.display = '';
+    document.getElementById('disp-r2-row').style.display = 'none';
+    document.getElementById('disp-xy-row').style.display = '';
+    document.getElementById('disp-pts-row').style.display = 'none';
+
+    if (isFinite(r)) {
+      const niceR = reconocerR(r);
+      document.getElementById('disp-r').innerHTML = `${r.toFixed(4)}` + (niceR ? ` <span class="nice">(${niceR})</span>` : '');
+      const x = r * Math.cos(theta);
+      const y = r * Math.sin(theta);
+      document.getElementById('disp-xy').textContent = `(${x.toFixed(3)}, ${y.toFixed(3)})`;
+    } else {
+      document.getElementById('disp-r').textContent = 'indefinido';
+      document.getElementById('disp-xy').textContent = '—';
+    }
+    const area = areaBarrida(state.rFunc, state.tmin, theta);
+    const niceA = reconocerArea(area);
+    document.getElementById('disp-area').innerHTML = `${area.toFixed(4)}` + (niceA ? ` <span class="nice">(= ${niceA})</span>` : '');
+  } else {
+    document.getElementById('disp-r-row').style.display = 'none';
+    document.getElementById('disp-r2-row').style.display = '';
+    document.getElementById('disp-xy-row').style.display = 'none';
+    document.getElementById('disp-pts-row').style.display = '';
+
+    const r1 = state.rFunc2(theta);
+    document.getElementById('disp-r2').textContent = `${isFinite(r) ? r.toFixed(3) : '—'}  /  ${isFinite(r1) ? r1.toFixed(3) : '—'}`;
+    if (isFinite(r) && isFinite(r1)) {
+      const x2 = r * Math.cos(theta), y2 = r * Math.sin(theta);
+      const x1 = r1 * Math.cos(theta), y1 = r1 * Math.sin(theta);
+      document.getElementById('disp-pts').textContent = `(${x2.toFixed(2)},${y2.toFixed(2)}) / (${x1.toFixed(2)},${y1.toFixed(2)})`;
+    }
+    const area = areaEntreCurvas(state.rFunc, state.rFunc2, state.tmin, theta);
+    const niceA = reconocerArea(area);
+    document.getElementById('disp-area').innerHTML = `${area.toFixed(4)}` + (niceA ? ` <span class="nice">(= ${niceA})</span>` : '');
+  }
+}
+
+function updateIntegralDisplay() {
+  const tminStr = formatAngle(state.tmin);
+  const tcurStr = formatAngle(state.tcur);
+  let html;
+  if (!state.dualMode || !state.rFunc2) {
+    const area = state.rFunc ? areaBarrida(state.rFunc, state.tmin, state.tcur) : 0;
+    const nice = reconocerArea(area);
+    const formula = state.formula;
+    html =
+`       θ_actual    r(θ)
+  A =  ∫        ∫       r dr dθ
+       θ_min       0
+
+  θ ∈ [ ${tminStr} , ${tcurStr} ]
+  r ∈ [ 0 , ${formula} ]
+
+  Integral interior:
+    ∫₀^r(θ) r dr = r(θ)²/2
+
+  ⇒ A = (1/2) ∫ r(θ)² dθ
+     ≈ ${area.toFixed(4)}${nice ? '  (= ' + nice + ')' : ''}`;
+  } else {
+    const area = areaEntreCurvas(state.rFunc, state.rFunc2, state.tmin, state.tcur);
+    const nice = reconocerArea(area);
+    html =
+`  Área entre dos curvas polares
+
+       θ_actual    r₂(θ)
+  A =  ∫        ∫        r dr dθ
+       θ_min     r₁(θ)
+
+  θ ∈ [ ${tminStr} , ${tcurStr} ]
+  r ∈ [ r₁(θ) , r₂(θ) ]
+
+  r₂(θ) = ${state.formula}
+  r₁(θ) = ${state.formula2}
+
+  Integral interior:
+    ∫_{r₁}^{r₂} r dr = (r₂² − r₁²)/2
+
+  ⇒ A = (1/2) ∫ |r₂² − r₁²| dθ
+     ≈ ${area.toFixed(4)}${nice ? '  (= ' + nice + ')' : ''}`;
+  }
+  document.getElementById('integral-display').textContent = html;
+}
+
+function maybeRecordTableRow() {
+  if (!state.rFunc) return;
+  const step = state.tableStep;
+  const rel = (state.tcur - state.tmin) / step;
+  const n = Math.floor(rel + 1e-9);
+  const snap = state.tmin + n * step;
+  if (state.lastRecordedTheta === null || snap > state.lastRecordedTheta + 1e-6) {
+    if (snap <= state.tcur + 1e-9 && snap >= state.tmin - 1e-9) {
+      const r = state.rFunc(snap);
+      let area;
+      if (state.dualMode && state.rFunc2) {
+        area = areaEntreCurvas(state.rFunc, state.rFunc2, state.tmin, snap);
+      } else {
+        area = areaBarrida(state.rFunc, state.tmin, snap);
+      }
+      state.tableRows.push({ theta: snap, r: r, area: area });
+      state.lastRecordedTheta = snap;
+    }
+  }
+}
+
+function updateTable() {
+  const tbody = document.querySelector('#values-table tbody');
+  tbody.innerHTML = '';
+  const visible = state.tableRows.slice(-20);
+  for (let i = 0; i < visible.length; i++) {
+    const row = visible[i];
+    const theta = row.theta;
+    const r = row.r;
+    const x = isFinite(r) ? r * Math.cos(theta) : NaN;
+    const y = isFinite(r) ? r * Math.sin(theta) : NaN;
+    const sign = !isFinite(r) ? '?' : (r < 0 ? '−' : '+');
+    const tr = document.createElement('tr');
+    const isCurrent = (i === visible.length - 1);
+    if (isCurrent) tr.classList.add('current');
+    else if (isFinite(r) && r < 0) tr.classList.add('negative');
+    tr.innerHTML = `<td>${formatAngle(theta)}</td>
+      <td>${(theta * 180 / Math.PI).toFixed(1)}°</td>
+      <td>${isFinite(r) ? r.toFixed(3) : '—'}</td>
+      <td class="sign">${sign}</td>
+      <td>${isFinite(x) ? x.toFixed(2) : '—'}</td>
+      <td>${isFinite(y) ? y.toFixed(2) : '—'}</td>
+      <td>${row.area.toFixed(3)}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+function updateSliderLabels() {
+  document.getElementById('theta-min-label').textContent = `${formatAngle(state.tmin)} (${(state.tmin*180/Math.PI).toFixed(1)}°)`;
+  document.getElementById('theta-max-label').textContent = `${formatAngle(state.tmax)} (${(state.tmax*180/Math.PI).toFixed(1)}°)`;
+  document.getElementById('theta-cur-label').textContent = `${formatAngle(state.tcur)} (${(state.tcur*180/Math.PI).toFixed(1)}°)`;
+  document.getElementById('speed-label').textContent = `${state.speed.toFixed(1)} rad/s`;
+}
+
+function reconfigureCurSlider() {
+  const slider = document.getElementById('theta-cur');
+  slider.min = state.tmin;
+  slider.max = state.tmax;
+  if (state.tcur < state.tmin) state.tcur = state.tmin;
+  if (state.tcur > state.tmax) state.tcur = state.tmax;
+  slider.value = state.tcur;
+}
+
+function refreshAll() {
+  reconfigureCurSlider();
+  updateSliderLabels();
+  maybeRecordTableRow();
+  updateDisplays();
+  updateIntegralDisplay();
+  updateTable();
+  redraw();
+}
+
+// ============================================================
+// CONTROLES — EVENT HANDLERS
+// ============================================================
+function applyFormula() {
+  const txt = document.getElementById('formula').value.trim();
+  const errEl = document.getElementById('formula-error');
+  try {
+    const parsed = parsePolar(txt, 'r(θ)');
+    state.rFunc = parsed.func;
+    state.expr = parsed.expr;
+    state.formula = txt;
+    errEl.textContent = '';
+    stopAnimation();
+    state.tcur = state.tmin;
+    state.tableRows = [];
+    state.lastRecordedTheta = null;
+    refreshAll();
+  } catch (e) {
+    errEl.textContent = e.message;
+  }
+}
+
+function applyFormula2() {
+  const txt = document.getElementById('formula2').value.trim();
+  const errEl = document.getElementById('formula2-error');
+  try {
+    const parsed = parsePolar(txt, 'r₁(θ)');
+    state.rFunc2 = parsed.func;
+    state.expr2 = parsed.expr;
+    state.formula2 = txt;
+    errEl.textContent = '';
+    stopAnimation();
+    state.tcur = state.tmin;
+    state.tableRows = [];
+    state.lastRecordedTheta = null;
+    refreshAll();
+  } catch (e) {
+    errEl.textContent = e.message;
+  }
+}
+
+function loadPresetSingle(name) {
+  const p = PRESETS_SINGLE.find(p => p.name === name);
+  if (!p) return;
+  document.getElementById('formula').value = p.formula;
+  state.tmin = p.tmin;
+  state.tmax = p.tmax;
+  state.tcur = p.tmin;
+  document.getElementById('theta-min').value = p.tmin;
+  document.getElementById('theta-max').value = p.tmax;
+  applyFormula();
+}
+
+function loadPresetPair(name) {
+  const p = PRESETS_PAIR.find(p => p.name === name);
+  if (!p) return;
+  document.getElementById('formula').value = p.r2;
+  document.getElementById('formula2').value = p.r1;
+  state.tmin = p.tmin;
+  state.tmax = p.tmax;
+  state.tcur = p.tmin;
+  document.getElementById('theta-min').value = p.tmin;
+  document.getElementById('theta-max').value = p.tmax;
+  applyFormula();
+  applyFormula2();
+}
+
+function setupControls() {
+  // Aplicar fórmula
+  document.getElementById('btn-apply').addEventListener('click', applyFormula);
+  document.getElementById('formula').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); applyFormula(); }
+  });
+  document.getElementById('btn-apply2').addEventListener('click', applyFormula2);
+  document.getElementById('formula2').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); applyFormula2(); }
+  });
+
+  // Dual toggle
+  document.getElementById('dual-toggle').addEventListener('change', e => {
+    state.dualMode = e.target.checked;
+    document.body.classList.toggle('dual-mode', state.dualMode);
+    if (state.dualMode && !state.rFunc2) {
+      applyFormula2();
+    }
+    stopAnimation();
+    state.tcur = state.tmin;
+    state.tableRows = [];
+    state.lastRecordedTheta = null;
+    refreshAll();
+  });
+
+  // Sliders de rango
+  document.getElementById('theta-min').addEventListener('input', e => {
+    state.tmin = parseFloat(e.target.value);
+    if (state.tmin > state.tmax) {
+      state.tmax = state.tmin;
+      document.getElementById('theta-max').value = state.tmax;
+    }
+    state.tcur = state.tmin;
+    state.tableRows = [];
+    state.lastRecordedTheta = null;
+    stopAnimation();
+    refreshAll();
+  });
+  document.getElementById('theta-max').addEventListener('input', e => {
+    state.tmax = parseFloat(e.target.value);
+    if (state.tmax < state.tmin) {
+      state.tmin = state.tmax;
+      document.getElementById('theta-min').value = state.tmin;
+    }
+    state.tcur = state.tmin;
+    state.tableRows = [];
+    state.lastRecordedTheta = null;
+    stopAnimation();
+    refreshAll();
+  });
+
+  // Slider de posición actual
+  document.getElementById('theta-cur').addEventListener('input', e => {
+    state.tcur = parseFloat(e.target.value);
+    refreshAll();
+  });
+
+  // Animación
+  document.getElementById('btn-play').addEventListener('click', () => {
+    if (state.playing) stopAnimation(); else startAnimation();
+  });
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    stopAnimation();
+    state.tcur = state.tmin;
+    state.tableRows = [];
+    state.lastRecordedTheta = null;
+    refreshAll();
+  });
+
+  // Velocidad
+  document.getElementById('speed').addEventListener('input', e => {
+    state.speed = parseFloat(e.target.value);
+    updateSliderLabels();
+  });
+
+  // Limpiar tabla
+  document.getElementById('btn-clear-table').addEventListener('click', () => {
+    state.tableRows = [];
+    state.lastRecordedTheta = null;
+    updateTable();
+  });
+
+  // Presets
+  const selSingle = document.getElementById('preset-single');
+  for (const p of PRESETS_SINGLE) {
+    const opt = document.createElement('option');
+    opt.value = p.name; opt.textContent = p.name;
+    selSingle.appendChild(opt);
+  }
+  selSingle.addEventListener('change', e => {
+    if (e.target.value) loadPresetSingle(e.target.value);
+  });
+
+  const selPair = document.getElementById('preset-pair');
+  for (const p of PRESETS_PAIR) {
+    const opt = document.createElement('option');
+    opt.value = p.name; opt.textContent = p.name;
+    selPair.appendChild(opt);
+  }
+  selPair.addEventListener('change', e => {
+    if (e.target.value) loadPresetPair(e.target.value);
+  });
+
+  // Touch / mouse en el canvas
+  setupCanvasInteraction();
+}
+
+// ============================================================
+// INTERACCIÓN TÁCTIL / MOUSE
+// ============================================================
+let dragging = false;
+function setupCanvasInteraction() {
+  const onDown = (clientX, clientY) => {
+    dragging = true;
+    updateThetaFromPointer(clientX, clientY);
+  };
+  const onMove = (clientX, clientY) => {
+    if (!dragging) return;
+    updateThetaFromPointer(clientX, clientY);
+  };
+  const onUp = () => { dragging = false; };
+
+  canvas.addEventListener('mousedown', e => { e.preventDefault(); onDown(e.clientX, e.clientY); });
+  window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+  window.addEventListener('mouseup', onUp);
+  canvas.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const t = e.touches[0];
+    onDown(t.clientX, t.clientY);
+  }, { passive: false });
+  canvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    const t = e.touches[0];
+    onMove(t.clientX, t.clientY);
+  }, { passive: false });
+  canvas.addEventListener('touchend', onUp);
+  canvas.addEventListener('touchcancel', onUp);
+}
+
+function updateThetaFromPointer(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const sx = clientX - rect.left;
+  const sy = clientY - rect.top;
+  const [wx, wy] = screen2world(sx, sy);
+  let theta = Math.atan2(wy, wx);
+  // Mapear theta dentro de [tmin, tmax] sumando/restando 2π
+  while (theta < state.tmin) theta += 2 * Math.PI;
+  while (theta > state.tmax) theta -= 2 * Math.PI;
+  if (theta < state.tmin) theta = state.tmin;
+  if (theta > state.tmax) theta = state.tmax;
+  state.tcur = theta;
+  refreshAll();
+}
+
+// ============================================================
+// ANIMACIÓN
+// ============================================================
+function startAnimation() {
+  if (!state.rFunc) return;
+  if (Math.abs(state.tcur - state.tmax) < 1e-6) {
+    state.tcur = state.tmin;
+    state.tableRows = [];
+    state.lastRecordedTheta = null;
+  }
+  state.playing = true;
+  document.getElementById('btn-play').textContent = '⏸ Pausa';
+  document.getElementById('btn-play').classList.remove('btn-play');
+  document.getElementById('btn-play').classList.add('btn-pause');
+  state.lastFrameTime = performance.now();
+  state.rafId = requestAnimationFrame(animationTick);
+}
+
+function stopAnimation() {
+  state.playing = false;
+  document.getElementById('btn-play').textContent = '▶ Play';
+  document.getElementById('btn-play').classList.remove('btn-pause');
+  document.getElementById('btn-play').classList.add('btn-play');
+  if (state.rafId) {
+    cancelAnimationFrame(state.rafId);
+    state.rafId = null;
+  }
+}
+
+function animationTick(now) {
+  if (!state.playing) return;
+  const dt = Math.min(0.1, (now - state.lastFrameTime) / 1000);
+  state.lastFrameTime = now;
+  let newTheta = state.tcur + state.speed * dt;
+  if (newTheta >= state.tmax) {
+    newTheta = state.tmax;
+    state.tcur = newTheta;
+    document.getElementById('theta-cur').value = newTheta;
+    refreshAll();
+    stopAnimation();
+    return;
+  }
+  state.tcur = newTheta;
+  document.getElementById('theta-cur').value = newTheta;
+  refreshAll();
+  state.rafId = requestAnimationFrame(animationTick);
+}
+
+// ============================================================
+// RESIZE
+// ============================================================
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  if (resizeTimer) clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    setupCanvasSize();
+    redraw();
+  }, 100);
+});
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg, durationMs = 2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), durationMs);
+}
+
+// ============================================================
+// BOOTSTRAP
+// ============================================================
+window.addEventListener('DOMContentLoaded', () => {
+  if (typeof math === 'undefined') {
+    document.getElementById('formula-error').textContent = 'Error: no se pudo cargar Math.js (¿sin internet?). Reintenta con conexión.';
+    return;
+  }
+  setupCanvasSize();
+  setupControls();
+  // Carga inicial: rosa de 4 pétalos
+  loadPresetSingle('Rosa 4 pétalos');
+  // Toast en móvil
+  if (window.innerWidth < 600) {
+    setTimeout(() => showToast('Toca y arrastra sobre el plano polar para mover el ángulo', 3000), 600);
+  }
+});
+</script>
+</body>
+</html>
